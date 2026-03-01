@@ -1,0 +1,107 @@
+import { closeDb, query } from '../../db/client';
+
+const GRAPH_NAME = 'dev_graph';
+
+async function setupGraph(): Promise<void> {
+  await query("LOAD 'age'");
+  await query('SET search_path = ag_catalog, "$user", public');
+
+  await query(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM ag_catalog.ag_graph WHERE name = '${GRAPH_NAME}') THEN
+        PERFORM ag_catalog.create_graph('${GRAPH_NAME}');
+      END IF;
+    END$$;
+  `);
+
+  await query(`
+    SELECT * FROM cypher('${GRAPH_NAME}', $$
+      MATCH (n)
+      DETACH DELETE n
+      RETURN count(n)
+    $$) AS (deleted agtype);
+  `);
+
+  await query(`
+    SELECT * FROM cypher('${GRAPH_NAME}', $$
+      CREATE
+        (:Developer {id:'11111111-1111-1111-1111-111111111111', name:'Alice Rossi'}),
+        (:Developer {id:'22222222-2222-2222-2222-222222222222', name:'Marco Bianchi'}),
+        (:Developer {id:'33333333-3333-3333-3333-333333333333', name:'Giulia Verdi'}),
+        (:Stack {name:'TypeScript'}),
+        (:Stack {name:'PostgreSQL'}),
+        (:Project {id:'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', name:'PromptHub'}),
+        (:Project {id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', name:'OpsGraph'}),
+        (:Project {id:'cccccccc-cccc-cccc-cccc-cccccccccccc', name:'HackMap'})
+      RETURN 1
+    $$) AS (created agtype);
+  `);
+
+  await query(`
+    SELECT * FROM cypher('${GRAPH_NAME}', $$
+      MATCH (alice:Developer {name:'Alice Rossi'}), (ts:Stack {name:'TypeScript'}), (ph:Project {name:'PromptHub'})
+      CREATE (alice)-[:USES]->(ts), (alice)-[:WORKS_ON]->(ph)
+      RETURN 1
+    $$) AS (ok agtype);
+  `);
+
+  await query(`
+    SELECT * FROM cypher('${GRAPH_NAME}', $$
+      MATCH (marco:Developer {name:'Marco Bianchi'}), (pg:Stack {name:'PostgreSQL'}), (og:Project {name:'OpsGraph'})
+      CREATE (marco)-[:USES]->(pg), (marco)-[:WORKS_ON]->(og)
+      RETURN 1
+    $$) AS (ok agtype);
+  `);
+
+  await query(`
+    SELECT * FROM cypher('${GRAPH_NAME}', $$
+      MATCH (giulia:Developer {name:'Giulia Verdi'}), (ts:Stack {name:'TypeScript'}), (hm:Project {name:'HackMap'})
+      CREATE (giulia)-[:USES]->(ts), (giulia)-[:WORKS_ON]->(hm)
+      RETURN 1
+    $$) AS (ok agtype);
+  `);
+
+  await query(`
+    SELECT * FROM cypher('${GRAPH_NAME}', $$
+      MATCH (ph:Project {name:'PromptHub'}), (og:Project {name:'OpsGraph'}), (hm:Project {name:'HackMap'})
+      CREATE (hm)-[:DEPENDS_ON]->(ph), (ph)-[:DEPENDS_ON]->(og)
+      RETURN 1
+    $$) AS (ok agtype);
+  `);
+}
+
+async function runQueries(): Promise<void> {
+  console.log('\nCypher path query: dependencies from HackMap');
+  const deps = await query(`
+    SELECT * FROM cypher('${GRAPH_NAME}', $$
+      MATCH (p:Project {name:'HackMap'})-[:DEPENDS_ON*1..3]->(dep:Project)
+      RETURN p.name AS project, collect(DISTINCT dep.name) AS dependencies
+    $$) AS (result agtype);
+  `);
+  console.table(deps.rows);
+
+  console.log('\nCypher query: developers who use TypeScript and work on a project depending on OpsGraph');
+  const experts = await query(`
+    SELECT * FROM cypher('${GRAPH_NAME}', $$
+      MATCH (d:Developer)-[:USES]->(:Stack {name:'TypeScript'})
+      MATCH (d)-[:WORKS_ON]->(p:Project)-[:DEPENDS_ON*1..2]->(:Project {name:'OpsGraph'})
+      RETURN d.name AS developer, p.name AS project
+    $$) AS (result agtype);
+  `);
+  console.table(experts.rows);
+}
+
+async function main(): Promise<void> {
+  await setupGraph();
+  await runQueries();
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await closeDb();
+  });

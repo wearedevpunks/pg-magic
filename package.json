@@ -1,0 +1,36 @@
+{
+  "name": "pg-magic",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:up": "docker compose up -d --build && npm run db:wait && npm run db:migrate && npm run db:seed",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down -v && docker compose up -d --build && npm run db:wait && npm run db:migrate && npm run db:seed",
+    "db:logs": "docker compose logs -f db",
+    "db:wait": "tsx scripts/wait-for-db.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:soft-reset": "tsx scripts/reset-db.ts",
+    "ex:01": "npm run ex:01:sub",
+    "ex:01:sub": "tsx examples/01-notify-pubsub/subscriber.ts",
+    "ex:01:pub": "tsx examples/01-notify-pubsub/publisher.ts",
+    "ex:02": "tsx examples/02-jsonb-nested/run.ts",
+    "ex:03": "tsx examples/03-pgvector-search/run.ts",
+    "ex:04": "tsx examples/04-apache-age-cypher/run.ts",
+    "ex:05": "tsx examples/05-postgis-hackathon-nearby/run.ts",
+    "speech:check": "npm run ex:02 && npm run ex:03 && npm run ex:04 && npm run ex:05"
+  },
+  "dependencies": {
+    "dotenv": "16.4.5",
+    "drizzle-orm": "0.45.1",
+    "pg": "8.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.3",
+    "@types/pg": "8.11.14",
+    "drizzle-kit": "0.31.9",
+    "tsx": "4.20.3",
+    "typescript": "5.9.3"
+  }
+}
