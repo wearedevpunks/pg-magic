@@ -45,6 +45,6 @@
     "**/build": true,
     "**/infra/opentelemetry/data": true
   },
-  "cSpell.words": [],
+  "cSpell.words": ["HACKATHON", "hackathons", "tolist"],
   "debug.internalConsoleOptions": "neverOpen"
 }

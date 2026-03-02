@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS project_docs (
   title TEXT NOT NULL,
   content TEXT NOT NULL,
   metadata JSONB NOT NULL,
-  embedding VECTOR(4),
+  embedding VECTOR(384),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

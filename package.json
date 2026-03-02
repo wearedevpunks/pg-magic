@@ -19,9 +19,11 @@
     "ex:03": "tsx examples/03-pgvector-search/run.ts",
     "ex:04": "tsx examples/04-apache-age-cypher/run.ts",
     "ex:05": "tsx examples/05-postgis-hackathon-nearby/run.ts",
-    "speech:check": "npm run ex:02 && npm run ex:03 && npm run ex:04 && npm run ex:05"
+    "speech:check": "npm run ex:02 && npm run ex:03 && npm run ex:04 && npm run ex:05",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@huggingface/transformers": "^3.8.1",
     "dotenv": "16.4.5",
     "drizzle-orm": "0.45.1",
     "pg": "8.19.0"

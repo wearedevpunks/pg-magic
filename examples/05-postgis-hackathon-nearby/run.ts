@@ -1,14 +1,16 @@
-import { and, eq, sql } from 'drizzle-orm';
-import { closeDb } from '../../db/client';
-import { db } from '../../db/drizzle';
-import { developers, developerStacks, stacks } from '../../db/schema/00-core';
-import { developerLocations, hackathons } from '../../db/schema/05-geo';
+import { and, eq, sql } from "drizzle-orm";
+import { closeDb } from "../../db/client";
+import { db } from "../../db/drizzle";
+import { developers, developerStacks, stacks } from "../../db/schema/00-core";
+import { developerLocations, hackathons } from "../../db/schema/05-geo";
 
-const HACKATHON_NAME = 'Hack the Milan 2026';
+const HACKATHON_NAME = "Hack the Milan 2026";
 const RADIUS_METERS = 150_000;
 
 async function main(): Promise<void> {
-  console.log(`\nDevelopers within ${RADIUS_METERS / 1000}km of ${HACKATHON_NAME}:`);
+  console.log(
+    `\nDevelopers within ${RADIUS_METERS / 1000}km of ${HACKATHON_NAME}:`,
+  );
   const nearby = await db
     .select({
       developer: developers.name,
@@ -19,11 +21,15 @@ async function main(): Promise<void> {
     .from(developerLocations)
     .innerJoin(developers, eq(developers.id, developerLocations.developerId))
     .innerJoin(hackathons, eq(hackathons.name, HACKATHON_NAME))
-    .where(sql`ST_DWithin(${developerLocations.location}, ${hackathons.location}, ${RADIUS_METERS})`)
-    .orderBy(sql`ST_Distance(${developerLocations.location}, ${hackathons.location})`);
+    .where(
+      sql`ST_DWithin(${developerLocations.location}, ${hackathons.location}, ${RADIUS_METERS})`,
+    )
+    .orderBy(
+      sql`ST_Distance(${developerLocations.location}, ${hackathons.location})`,
+    );
   console.table(nearby);
 
-  console.log('\nNearby developers with required stack match:');
+  console.log("\nNearby developers with required stack match:");
   const matching = await db
     .select({
       developer: developers.name,
@@ -41,8 +47,12 @@ async function main(): Promise<void> {
         eq(developerStacks.stackId, hackathons.requiredStackId),
       ),
     )
-    .where(sql`ST_DWithin(${developerLocations.location}, ${hackathons.location}, ${RADIUS_METERS})`)
-    .orderBy(sql`ST_Distance(${developerLocations.location}, ${hackathons.location})`);
+    .where(
+      sql`ST_DWithin(${developerLocations.location}, ${hackathons.location}, ${RADIUS_METERS})`,
+    )
+    .orderBy(
+      sql`ST_Distance(${developerLocations.location}, ${hackathons.location})`,
+    );
   console.table(matching);
 }
 

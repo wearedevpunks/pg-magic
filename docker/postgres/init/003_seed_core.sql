@@ -54,29 +54,27 @@ INSERT INTO project_members (project_id, developer_id, role) VALUES
   ('cccccccc-cccc-cccc-cccc-cccccccccccc', '55555555-5555-5555-5555-555555555555', 'systems-dev')
 ON CONFLICT (project_id, developer_id) DO NOTHING;
 
-INSERT INTO project_docs (id, project_id, title, content, metadata, embedding) VALUES
+INSERT INTO project_docs (id, project_id, title, content, metadata) VALUES
   (
     'd1111111-1111-1111-1111-111111111111',
     'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
     'PromptHub deployment notes',
     'Use blue/green deploy with migration gate and smoke tests.',
-    '{"repo": {"name": "prompthub-api", "main_branch": "main"}, "ci": {"provider": "github-actions", "pipeline": {"status": "green", "duration_ms": 252000}}, "owners": [{"name": "Alice Rossi", "team": "platform"}], "tags": ["deploy", "typescript", "api"]}',
-    '[0.91, 0.11, 0.32, 0.77]'
+    '{"repo": {"name": "prompthub-api", "main_branch": "main"}, "ci": {"provider": "github-actions", "pipeline": {"status": "green", "duration_ms": 252000}}, "owners": [{"name": "Alice Rossi", "team": "platform"}], "tags": ["deploy", "typescript", "api"]}'
   ),
   (
     'd2222222-2222-2222-2222-222222222222',
     'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
     'OpsGraph ingestion plan',
     'Ingest service dependency metadata every 5 minutes.',
-    '{"repo": {"name": "opsgraph-core", "main_branch": "master"}, "ci": {"provider": "gitlab", "pipeline": {"status": "yellow", "duration_ms": 188000}}, "owners": [{"name": "Marco Bianchi", "team": "core"}], "tags": ["graph", "postgres", "batch"]}',
-    '[0.45, 0.94, 0.22, 0.63]'
+    '{"repo": {"name": "opsgraph-core", "main_branch": "master"}, "ci": {"provider": "gitlab", "pipeline": {"status": "yellow", "duration_ms": 188000}}, "owners": [{"name": "Marco Bianchi", "team": "core"}], "tags": ["graph", "postgres", "batch"]}'
   ),
   (
     'd3333333-3333-3333-3333-333333333333',
     'cccccccc-cccc-cccc-cccc-cccccccccccc',
     'HackMap matching strategy',
     'Match developers to nearest hackathon based on stack fit and travel distance.',
-    '{"repo": {"name": "hackmap", "main_branch": "develop"}, "ci": {"provider": "github-actions", "pipeline": {"status": "green", "duration_ms": 96000}}, "owners": [{"name": "Sara Blu", "team": "research"}], "tags": ["geo", "postgis", "matching"]}',
-    '[0.88, 0.24, 0.79, 0.34]'
+    '{"repo": {"name": "hackmap", "main_branch": "develop"}, "ci": {"provider": "github-actions", "pipeline": {"status": "green", "duration_ms": 96000}}, "owners": [{"name": "Sara Blu", "team": "research"}], "tags": ["geo", "postgis", "matching"]}'
   )
 ON CONFLICT (id) DO NOTHING;
+-- Embeddings are computed at seed time via scripts/seed.ts using all-MiniLM-L6-v2

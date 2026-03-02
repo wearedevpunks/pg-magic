@@ -1,9 +1,10 @@
 import { customType, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { projects } from './00-core';
+import { VECTOR_DIMENSION } from './03-vector';
 
-const vector4 = customType<{ data: string }>({
+const pgVector = customType<{ data: string }>({
   dataType() {
-    return 'vector(4)';
+    return `vector(${VECTOR_DIMENSION})`;
   }
 });
 
@@ -13,6 +14,6 @@ export const projectDocs = pgTable('project_docs', {
   title: text('title').notNull(),
   content: text('content').notNull(),
   metadata: jsonb('metadata').notNull(),
-  embedding: vector4('embedding'),
+  embedding: pgVector('embedding'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 });

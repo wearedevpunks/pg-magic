@@ -1,4 +1,5 @@
 import { closeDb, query } from '../db/client';
+import { embed, toSql } from '../db/embeddings';
 
 async function main(): Promise<void> {
   await query(`
@@ -70,33 +71,46 @@ async function main(): Promise<void> {
   `);
 
   await query(`
-    INSERT INTO project_docs (id, project_id, title, content, metadata, embedding) VALUES
+    INSERT INTO project_docs (id, project_id, title, content, metadata) VALUES
       (
         'd1111111-1111-1111-1111-111111111111',
         'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
         'PromptHub deployment notes',
         'Use blue/green deploy with migration gate and smoke tests.',
-        '{"repo": {"name": "prompthub-api", "main_branch": "main"}, "ci": {"provider": "github-actions", "pipeline": {"status": "green", "duration_ms": 252000}}, "owners": [{"name": "Alice Rossi", "team": "platform"}], "tags": ["deploy", "typescript", "api"]}'::jsonb,
-        '[0.91, 0.11, 0.32, 0.77]'::vector
+        '{"repo": {"name": "prompthub-api", "main_branch": "main"}, "ci": {"provider": "github-actions", "pipeline": {"status": "green", "duration_ms": 252000}}, "owners": [{"name": "Alice Rossi", "team": "platform"}], "tags": ["deploy", "typescript", "api"]}'::jsonb
       ),
       (
         'd2222222-2222-2222-2222-222222222222',
         'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
         'OpsGraph ingestion plan',
         'Ingest service dependency metadata every 5 minutes.',
-        '{"repo": {"name": "opsgraph-core", "main_branch": "master"}, "ci": {"provider": "gitlab", "pipeline": {"status": "yellow", "duration_ms": 188000}}, "owners": [{"name": "Marco Bianchi", "team": "core"}], "tags": ["graph", "postgres", "batch"]}'::jsonb,
-        '[0.45, 0.94, 0.22, 0.63]'::vector
+        '{"repo": {"name": "opsgraph-core", "main_branch": "master"}, "ci": {"provider": "gitlab", "pipeline": {"status": "yellow", "duration_ms": 188000}}, "owners": [{"name": "Marco Bianchi", "team": "core"}], "tags": ["graph", "postgres", "batch"]}'::jsonb
       ),
       (
         'd3333333-3333-3333-3333-333333333333',
         'cccccccc-cccc-cccc-cccc-cccccccccccc',
         'HackMap matching strategy',
         'Match developers to nearest hackathon based on stack fit and travel distance.',
-        '{"repo": {"name": "hackmap", "main_branch": "develop"}, "ci": {"provider": "github-actions", "pipeline": {"status": "green", "duration_ms": 96000}}, "owners": [{"name": "Sara Blu", "team": "research"}], "tags": ["geo", "postgis", "matching"]}'::jsonb,
-        '[0.88, 0.24, 0.79, 0.34]'::vector
+        '{"repo": {"name": "hackmap", "main_branch": "develop"}, "ci": {"provider": "github-actions", "pipeline": {"status": "green", "duration_ms": 96000}}, "owners": [{"name": "Sara Blu", "team": "research"}], "tags": ["geo", "postgis", "matching"]}'::jsonb
       )
     ON CONFLICT (id) DO NOTHING
   `);
+
+  // Compute embeddings from document content using all-MiniLM-L6-v2
+  const docs = await query<{ id: string; content: string }>(
+    `SELECT id, content FROM project_docs WHERE embedding IS NULL`
+  );
+  if (docs.rows.length > 0) {
+    const texts = docs.rows.map((d) => d.content);
+    const vectors = await embed(texts);
+    for (let i = 0; i < docs.rows.length; i++) {
+      await query(`UPDATE project_docs SET embedding = $1::vector WHERE id = $2`, [
+        toSql(vectors[i]),
+        docs.rows[i].id,
+      ]);
+    }
+    console.log(`Computed embeddings for ${docs.rows.length} documents.`);
+  }
 
   await query(`
     INSERT INTO hackathons (id, name, city, starts_at, required_stack_id, location) VALUES

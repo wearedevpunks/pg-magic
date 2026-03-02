@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS "project_docs" (
   "title" text NOT NULL,
   "content" text NOT NULL,
   "metadata" jsonb NOT NULL,
-  "embedding" vector(4),
+  "embedding" vector(384),
   "created_at" timestamp with time zone DEFAULT now() NOT NULL,
   CONSTRAINT "project_docs_project_id_fkey" FOREIGN KEY ("project_id") REFERENCES "projects"("id") ON DELETE CASCADE
 );
