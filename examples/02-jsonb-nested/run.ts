@@ -18,7 +18,7 @@ async function main(): Promise<void> {
     SELECT id, title, metadata->'repo'->>'name' AS repo_name
     FROM project_docs
     WHERE metadata->'repo'->>'name' = 'hackmap'
-  `;
+  `);
   console.table(rowsOf(byRepo));
 
   console.log('\nJSONB array filter: tags contains postgis');
@@ -26,7 +26,7 @@ async function main(): Promise<void> {
     SELECT id, title, metadata->'tags' AS tags
     FROM project_docs
     WHERE metadata->'tags' @> '["postgis"]'::jsonb
-  `;
+  `);
   console.table(rowsOf(byTag));
 
   console.log('\nJSONB deep filter: ci.pipeline.status = green');
@@ -34,7 +34,7 @@ async function main(): Promise<void> {
     SELECT id, title, metadata->'ci'->'pipeline'->>'status' AS pipeline_status
     FROM project_docs
     WHERE metadata->'ci'->'pipeline'->>'status' = 'green'
-  `;
+  `);
   console.table(rowsOf(byPipeline));
 
   console.log('\nGIN index check on metadata:');
@@ -42,7 +42,7 @@ async function main(): Promise<void> {
     SELECT indexname, indexdef
     FROM pg_indexes
     WHERE tablename = 'project_docs' AND indexname = 'idx_project_docs_metadata_gin'
-  `;
+  `);
   console.table(rowsOf(indexCheck));
 }
 
