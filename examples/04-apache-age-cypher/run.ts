@@ -1,29 +1,30 @@
-import { closeDb, query } from '../../db/client';
-
-const GRAPH_NAME = 'dev_graph';
+import { sql } from 'drizzle-orm';
+import { closeDb } from '../../db/client';
+import { db } from '../../db/drizzle';
+import { GRAPH_NAME } from '../../db/schema/04-graph';
 
 async function setupGraph(): Promise<void> {
-  await query("LOAD 'age'");
-  await query('SET search_path = ag_catalog, "$user", public');
+  await db.execute(sql.raw("LOAD 'age'"));
+  await db.execute(sql.raw('SET search_path = ag_catalog, "$user", public'));
 
-  await query(`
+  await db.execute(sql.raw(`
     DO $$
     BEGIN
       IF NOT EXISTS (SELECT 1 FROM ag_catalog.ag_graph WHERE name = '${GRAPH_NAME}') THEN
         PERFORM ag_catalog.create_graph('${GRAPH_NAME}');
       END IF;
     END$$;
-  `);
+  `));
 
-  await query(`
+  await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       MATCH (n)
       DETACH DELETE n
       RETURN count(n)
     $$) AS (deleted agtype);
-  `);
+  `));
 
-  await query(`
+  await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       CREATE
         (:Developer {id:'11111111-1111-1111-1111-111111111111', name:'Alice Rossi'}),
@@ -36,59 +37,59 @@ async function setupGraph(): Promise<void> {
         (:Project {id:'cccccccc-cccc-cccc-cccc-cccccccccccc', name:'HackMap'})
       RETURN 1
     $$) AS (created agtype);
-  `);
+  `));
 
-  await query(`
+  await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       MATCH (alice:Developer {name:'Alice Rossi'}), (ts:Stack {name:'TypeScript'}), (ph:Project {name:'PromptHub'})
       CREATE (alice)-[:USES]->(ts), (alice)-[:WORKS_ON]->(ph)
       RETURN 1
     $$) AS (ok agtype);
-  `);
+  `));
 
-  await query(`
+  await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       MATCH (marco:Developer {name:'Marco Bianchi'}), (pg:Stack {name:'PostgreSQL'}), (og:Project {name:'OpsGraph'})
       CREATE (marco)-[:USES]->(pg), (marco)-[:WORKS_ON]->(og)
       RETURN 1
     $$) AS (ok agtype);
-  `);
+  `));
 
-  await query(`
+  await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       MATCH (giulia:Developer {name:'Giulia Verdi'}), (ts:Stack {name:'TypeScript'}), (hm:Project {name:'HackMap'})
       CREATE (giulia)-[:USES]->(ts), (giulia)-[:WORKS_ON]->(hm)
       RETURN 1
     $$) AS (ok agtype);
-  `);
+  `));
 
-  await query(`
+  await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       MATCH (ph:Project {name:'PromptHub'}), (og:Project {name:'OpsGraph'}), (hm:Project {name:'HackMap'})
       CREATE (hm)-[:DEPENDS_ON]->(ph), (ph)-[:DEPENDS_ON]->(og)
       RETURN 1
     $$) AS (ok agtype);
-  `);
+  `));
 }
 
 async function runQueries(): Promise<void> {
   console.log('\nCypher path query: dependencies from HackMap');
-  const deps = await query(`
+  const deps = await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       MATCH (p:Project {name:'HackMap'})-[:DEPENDS_ON*1..3]->(dep:Project)
       RETURN p.name AS project, collect(DISTINCT dep.name) AS dependencies
     $$) AS (result agtype);
-  `);
+  `));
   console.table(deps.rows);
 
   console.log('\nCypher query: developers who use TypeScript and work on a project depending on OpsGraph');
-  const experts = await query(`
+  const experts = await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       MATCH (d:Developer)-[:USES]->(:Stack {name:'TypeScript'})
       MATCH (d)-[:WORKS_ON]->(p:Project)-[:DEPENDS_ON*1..2]->(:Project {name:'OpsGraph'})
       RETURN d.name AS developer, p.name AS project
     $$) AS (result agtype);
-  `);
+  `));
   console.table(experts.rows);
 }
 
