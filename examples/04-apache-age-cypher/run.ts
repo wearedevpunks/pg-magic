@@ -78,7 +78,7 @@ async function runQueries(): Promise<void> {
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       MATCH (p:Project {name:'HackMap'})-[:DEPENDS_ON*1..3]->(dep:Project)
       RETURN p.name AS project, collect(DISTINCT dep.name) AS dependencies
-    $$) AS (result agtype);
+    $$) AS (project agtype, dependencies agtype);
   `));
   console.table(deps.rows);
 
@@ -88,7 +88,7 @@ async function runQueries(): Promise<void> {
       MATCH (d:Developer)-[:USES]->(:Stack {name:'TypeScript'})
       MATCH (d)-[:WORKS_ON]->(p:Project)-[:DEPENDS_ON*1..2]->(:Project {name:'OpsGraph'})
       RETURN d.name AS developer, p.name AS project
-    $$) AS (result agtype);
+    $$) AS (developer agtype, project agtype);
   `));
   console.table(experts.rows);
 }
