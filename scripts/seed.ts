@@ -101,7 +101,7 @@ async function main(): Promise<void> {
   await query(`
     INSERT INTO hackathons (id, name, city, starts_at, required_stack_id, location) VALUES
       (
-        'h1111111-1111-1111-1111-111111111111',
+        'a1111111-1111-1111-1111-111111111111',
         'Hack the Milan 2026',
         'Milan',
         '2026-05-20T09:00:00Z',
@@ -109,7 +109,7 @@ async function main(): Promise<void> {
         ST_SetSRID(ST_MakePoint(9.1900, 45.4642), 4326)::geography
       ),
       (
-        'h2222222-2222-2222-2222-222222222222',
+        'a2222222-2222-2222-2222-222222222222',
         'Roma Data Sprint',
         'Rome',
         '2026-06-10T09:00:00Z',
