@@ -1,65 +1,286 @@
-import Image from "next/image";
+"use client";
+
+import { useRef, useState, useEffect, useCallback } from "react";
+import type { CallState, SignalMsg } from "@/lib/types";
+import { VIDEO_WIDTH, VIDEO_HEIGHT } from "@/lib/types";
+import { useSignaling } from "@/hooks/use-signaling";
+import { useCapture } from "@/hooks/use-capture";
+import { usePlayback } from "@/hooks/use-playback";
 
 export default function Home() {
+  const [userId, setUserId] = useState("");
+
+  useEffect(() => {
+    setUserId(crypto.randomUUID().slice(0, 8));
+  }, []);
+
+  const [callState, setCallState] = useState<CallState>("idle");
+  const [incomingOffer, setIncomingOffer] = useState<SignalMsg | null>(null);
+  const [statusText, setStatusText] = useState("");
+
+  const callStateRef = useRef<CallState>("idle");
+  const callIdRef = useRef<string | null>(null);
+  const sessionIdRef = useRef<string | null>(null);
+
+  const localVideoRef = useRef<HTMLVideoElement>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+
+  const capture = useCapture();
+  const playback = usePlayback(userId);
+
+  // Keep callStateRef in sync
+  useEffect(() => {
+    callStateRef.current = callState;
+  }, [callState]);
+
+  // ---------------------------------------------------------------------------
+  // Stop everything (local media + capture + playback)
+  // ---------------------------------------------------------------------------
+  const stopAll = useCallback(() => {
+    capture.stop();
+    playback.stop();
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+    }
+    if (localVideoRef.current) localVideoRef.current.srcObject = null;
+  }, [capture, playback]);
+
+  // ---------------------------------------------------------------------------
+  // Signaling handler — wired into useSignaling via callback ref
+  // ---------------------------------------------------------------------------
+  const handleSignal = useCallback(
+    (data: SignalMsg) => {
+      if (data.type === "offer") {
+        if (callStateRef.current === "idle") {
+          setIncomingOffer(data);
+          setCallState("ringing");
+        }
+      }
+
+      if (data.type === "accept") {
+        if (
+          callStateRef.current === "calling" &&
+          data.callId === callIdRef.current &&
+          !sessionIdRef.current
+        ) {
+          sessionIdRef.current = data.sessionId;
+          capture.start({
+            stream: localStreamRef.current!,
+            videoEl: localVideoRef.current!,
+            sessionId: data.sessionId,
+            fromId: userId,
+            toId: data.fromId,
+          });
+          playback.start(data.sessionId);
+          setCallState("active");
+          setStatusText("In call with " + data.fromId);
+        }
+      }
+
+      if (data.type === "hangup") {
+        if (data.callId === callIdRef.current) {
+          stopAll();
+          callIdRef.current = null;
+          sessionIdRef.current = null;
+          setCallState("idle");
+          setStatusText("Call ended");
+        }
+      }
+    },
+    [userId, capture, playback, stopAll],
+  );
+
+  const { sendSignal, sendHangupBeacon } = useSignaling(userId, handleSignal);
+
+  // ---------------------------------------------------------------------------
+  // Call actions
+  // ---------------------------------------------------------------------------
+  const startCall = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: VIDEO_WIDTH, height: VIDEO_HEIGHT },
+        audio: true,
+      });
+      localStreamRef.current = stream;
+      if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+
+      const callId = crypto.randomUUID();
+      callIdRef.current = callId;
+
+      setCallState("calling");
+      setStatusText("Calling... waiting for someone to answer");
+
+      await sendSignal({ type: "offer", callId, fromId: userId });
+    } catch (err) {
+      console.error("Failed to start call:", err);
+      setStatusText("Failed to access camera/mic");
+    }
+  }, [userId, sendSignal]);
+
+  const acceptCall = useCallback(
+    async (offer: SignalMsg) => {
+      if (offer.type !== "offer") return;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: VIDEO_WIDTH, height: VIDEO_HEIGHT },
+          audio: true,
+        });
+        localStreamRef.current = stream;
+        if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+
+        const sessionId = crypto.randomUUID();
+        sessionIdRef.current = sessionId;
+        callIdRef.current = offer.callId;
+
+        await sendSignal({
+          type: "accept",
+          callId: offer.callId,
+          fromId: userId,
+          toId: offer.fromId,
+          sessionId,
+        });
+
+        capture.start({
+          stream,
+          videoEl: localVideoRef.current!,
+          sessionId,
+          fromId: userId,
+          toId: offer.fromId,
+        });
+        playback.start(sessionId);
+
+        setCallState("active");
+        setIncomingOffer(null);
+        setStatusText("In call with " + offer.fromId);
+      } catch (err) {
+        console.error("Failed to accept call:", err);
+        setStatusText("Failed to access camera/mic");
+      }
+    },
+    [userId, sendSignal, capture, playback],
+  );
+
+  const endCall = useCallback(() => {
+    if (callIdRef.current) {
+      sendSignal({ type: "hangup", callId: callIdRef.current, fromId: userId });
+    }
+    stopAll();
+    callIdRef.current = null;
+    sessionIdRef.current = null;
+    setCallState("idle");
+    setIncomingOffer(null);
+    setStatusText("");
+  }, [userId, sendSignal, stopAll]);
+
+  const declineCall = useCallback(() => {
+    setIncomingOffer(null);
+    setCallState("idle");
+    setStatusText("");
+  }, []);
+
+  // --- beforeunload ---
+  useEffect(() => {
+    const handleUnload = () => {
+      if (callIdRef.current) sendHangupBeacon(callIdRef.current);
+    };
+    window.addEventListener("beforeunload", handleUnload);
+    return () => window.removeEventListener("beforeunload", handleUnload);
+  }, [sendHangupBeacon]);
+
+  // ---------------------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------------------
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-white p-6 gap-6">
+      <div className="text-sm text-zinc-500 font-mono">
+        PG Video Call &mdash; you are{" "}
+        <span className="text-emerald-400">{userId}</span>
+      </div>
+
+      {/* Video panes */}
+      <div className="flex gap-4 flex-wrap justify-center">
+        <div className="relative">
+          <video
+            ref={localVideoRef}
+            autoPlay
+            muted
+            playsInline
+            className="w-80 h-60 bg-zinc-900 rounded-lg object-cover"
+          />
+          <span className="absolute bottom-2 left-2 text-xs bg-black/60 px-2 py-0.5 rounded">
+            You
+          </span>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="relative">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            ref={playback.remoteImgRef}
+            alt=""
+            src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+            className="w-80 h-60 bg-zinc-900 rounded-lg object-cover"
+          />
+          <span className="absolute bottom-2 left-2 text-xs bg-black/60 px-2 py-0.5 rounded">
+            Remote
+          </span>
         </div>
-      </main>
+      </div>
+
+      {statusText && <p className="text-sm text-zinc-400">{statusText}</p>}
+
+      <div className="flex gap-3">
+        {callState === "idle" && (
+          <button
+            onClick={startCall}
+            className="px-6 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-medium transition-colors"
+          >
+            Start Call
+          </button>
+        )}
+        {callState === "calling" && (
+          <button
+            onClick={endCall}
+            className="px-6 py-2 bg-zinc-700 hover:bg-zinc-600 rounded-lg font-medium transition-colors"
+          >
+            Cancel
+          </button>
+        )}
+        {callState === "active" && (
+          <button
+            onClick={endCall}
+            className="px-6 py-2 bg-red-600 hover:bg-red-500 rounded-lg font-medium transition-colors"
+          >
+            End Call
+          </button>
+        )}
+      </div>
+
+      {callState === "ringing" && incomingOffer && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black/70 z-50">
+          <div className="bg-zinc-800 p-8 rounded-2xl flex flex-col items-center gap-4 shadow-xl">
+            <p className="text-lg">
+              Incoming call from{" "}
+              <span className="text-emerald-400 font-mono">
+                {incomingOffer.type === "offer" ? incomingOffer.fromId : "?"}
+              </span>
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => acceptCall(incomingOffer)}
+                className="px-6 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-medium transition-colors"
+              >
+                Accept
+              </button>
+              <button
+                onClick={declineCall}
+                className="px-6 py-2 bg-red-600 hover:bg-red-500 rounded-lg font-medium transition-colors"
+              >
+                Decline
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
