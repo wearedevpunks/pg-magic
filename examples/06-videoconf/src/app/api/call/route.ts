@@ -17,8 +17,12 @@ let initialized = false;
 
 async function init() {
   if (initialized) return;
+
+  // UNLOGGED tables skip WAL writes — faster inserts, perfect for transient
+  // media frames that are deleted after 5 seconds anyway.
+  await pool.query(`DROP TABLE IF EXISTS video_frames, audio_frames`);
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS video_frames (
+    CREATE UNLOGGED TABLE video_frames (
       id          BIGSERIAL   PRIMARY KEY,
       session_id  TEXT        NOT NULL,
       from_id     TEXT        NOT NULL,
@@ -31,7 +35,7 @@ async function init() {
     )
   `);
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS audio_frames (
+    CREATE UNLOGGED TABLE audio_frames (
       id          BIGSERIAL   PRIMARY KEY,
       session_id  TEXT        NOT NULL,
       from_id     TEXT        NOT NULL,

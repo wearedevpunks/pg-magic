@@ -1,36 +1,100 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PostgreSQL Video Conferencing
 
-## Getting Started
+A video call demo where **all media flows through PostgreSQL** — no WebRTC, no peer-to-peer. PostgreSQL acts as both the signaling server (`LISTEN`/`NOTIFY`) and the media relay (`INSERT`/`SELECT` on frame tables).
 
-First, run the development server:
+## How It Works
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+Sender Browser              Next.js API Routes              PostgreSQL
+  |                              |                              |
+  |- canvas->JPEG (15fps) -POST /api/call-->INSERT------------>| video_frames
+  |- AudioWorklet->PCM ----POST /api/call-->INSERT------------>| audio_frames
+  |                              |                              |
+  |                              |  <---SELECT (poll 50ms)-----|
+  |  <---- SSE /api/call -------|                              |
+  |   (base64 JPEG + PCM)       |                              |
+  |                              |                              |
+  |  Signaling:                  |                              |
+  |- POST /api/signal --NOTIFY-->|----------------------------->| pg_notify
+  |  <---- SSE /api/signal ------|<--LISTEN---------------------|
+  |                              |                              |
+  |           cleanup worker: DELETE WHERE inserted_at < 5s     |
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Key Concepts
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Media Through the Database
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Video frames (JPEG) and audio chunks (PCM) are stored in PostgreSQL `UNLOGGED` tables. UNLOGGED skips WAL writes for faster inserts — perfect for transient data deleted after 5 seconds.
 
-## Learn More
+- **Video**: `<canvas>` captures the webcam at 640x360, encodes JPEG at 15fps, base64-encodes, POSTs to `/api/call` which INSERTs into `video_frames`
+- **Audio**: `AudioWorklet` captures mic at 16kHz, batches 100ms PCM chunks, base64-encodes, POSTs to `/api/call` which INSERTs into `audio_frames`
+- **Playback**: An SSE connection polls both tables every 50ms, streams frames to the receiver who renders JPEG on `<img>` and schedules PCM on `AudioBufferSourceNode`
 
-To learn more about Next.js, take a look at the following resources:
+### Signaling via LISTEN/NOTIFY
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+PostgreSQL's pub/sub mechanism handles call signaling:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Offer** — broadcast to all connected users ("someone wants to call")
+- **Accept** — targeted to the caller, carries a `sessionId` for frame exchange
+- **Hangup** — broadcast to end the call
 
-## Deploy on Vercel
+Each browser opens an SSE connection to `/api/signal` backed by a dedicated `pg.Client` running `LISTEN videocall`. Signals are sent via `pg_notify()`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### First-to-Accept Pattern
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+When someone starts a call, all connected users see it. The first user to accept generates a `sessionId` and sends it back. The caller locks onto that session — late acceptors are ignored.
+
+### Self-Contained Tables
+
+Tables are created on first API request (no migrations needed):
+
+```sql
+CREATE UNLOGGED TABLE video_frames (
+  id BIGSERIAL PRIMARY KEY, session_id TEXT, from_id TEXT, to_id TEXT,
+  seq INT, width SMALLINT, height SMALLINT, jpeg BYTEA,
+  inserted_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE UNLOGGED TABLE audio_frames (
+  id BIGSERIAL PRIMARY KEY, session_id TEXT, from_id TEXT, to_id TEXT,
+  seq INT, sample_rate INT, samples BYTEA,
+  inserted_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+A background interval deletes frames older than 5 seconds every 2s.
+
+## Project Structure
+
+```
+src/
+  app/
+    api/
+      signal/route.ts   -- Signaling SSE + NOTIFY (LISTEN/NOTIFY)
+      call/route.ts      -- Frame INSERT/SELECT + SSE + cleanup
+    page.tsx             -- Call UI orchestration
+  hooks/
+    use-signaling.ts     -- SSE connection + sendSignal + hangup beacon
+    use-capture.ts       -- Canvas video capture + AudioWorklet
+    use-playback.ts      -- Frame SSE receiver + video/audio rendering
+  lib/
+    types.ts             -- Shared types and constants
+    encoding.ts          -- Base64 <-> ArrayBuffer helpers
+public/
+  audio-processor.js     -- AudioWorklet processor (must be JS, served as-is)
+```
+
+## Running
+
+```bash
+# Start PostgreSQL
+docker compose up -d
+
+# Install and run
+cd examples/06-videoconf
+pnpm install
+pnpm dev
+```
+
+Open two browser tabs at `http://localhost:3000`. Start a call in one tab, accept in the other.

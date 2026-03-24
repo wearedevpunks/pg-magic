@@ -200,25 +200,25 @@ export default function Home() {
 
       {/* Video panes */}
       <div className="flex gap-4 flex-wrap justify-center">
-        <div className="relative">
+        <div className="relative w-72 aspect-square">
           <video
             ref={localVideoRef}
             autoPlay
             muted
             playsInline
-            className="w-80 h-60 bg-zinc-900 rounded-lg object-cover"
+            className="absolute inset-0 w-full h-full bg-zinc-900 rounded-lg object-cover"
           />
           <span className="absolute bottom-2 left-2 text-xs bg-black/60 px-2 py-0.5 rounded">
             You
           </span>
         </div>
-        <div className="relative">
+        <div className="relative w-72 aspect-square">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             ref={playback.remoteImgRef}
             alt=""
             src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-            className="w-80 h-60 bg-zinc-900 rounded-lg object-cover"
+            className="absolute inset-0 w-full h-full bg-zinc-900 rounded-lg object-cover"
           />
           <span className="absolute bottom-2 left-2 text-xs bg-black/60 px-2 py-0.5 rounded">
             Remote
