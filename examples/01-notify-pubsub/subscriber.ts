@@ -1,23 +1,22 @@
-import 'dotenv/config';
-import { Client } from 'pg';
+import { pool } from "../../db/client";
 
-const CHANNEL = 'dev_events';
-const DATABASE_URL = process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/pg_magic';
+const CHANNEL = "dev_events";
 
 async function main(): Promise<void> {
-  const client = new Client({ connectionString: DATABASE_URL });
-  await client.connect();
+  // LISTEN requires a dedicated connection — drizzle uses a pool
+  // and releases connections, so we hold one from the shared pool.
+  const client = await pool.connect();
 
-  client.on('notification', (msg) => {
+  client.on("notification", (msg) => {
     if (msg.channel !== CHANNEL) {
       return;
     }
 
-    const payload = msg.payload ?? '';
+    const payload = msg.payload ?? "";
     try {
-      console.log('[event]', JSON.parse(payload));
+      console.log("[event]", JSON.parse(payload));
     } catch {
-      console.log('[event-raw]', payload);
+      console.log("[event-raw]", payload);
     }
   });
 
@@ -25,13 +24,14 @@ async function main(): Promise<void> {
   console.log(`Listening on channel: ${CHANNEL}`);
 
   const shutdown = async () => {
-    console.log('\nStopping subscriber...');
-    await client.end();
+    console.log("\nStopping subscriber...");
+    client.release();
+    await pool.end();
     process.exit(0);
   };
 
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }
 
 main().catch((error) => {
