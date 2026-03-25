@@ -1,59 +1,8 @@
-import { Pool } from "pg";
 import { type NextRequest } from "next/server";
-
-const DATABASE_URL =
-  process.env.DATABASE_URL ??
-  "postgres://postgres:postgres@localhost:5432/pg_magic";
-
-const pool = new Pool({ connectionString: DATABASE_URL, max: 10 });
+import { pool } from "../../../../../../db/client";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-// ---------------------------------------------------------------------------
-// One-time table creation
-// ---------------------------------------------------------------------------
-let initialized = false;
-
-async function init() {
-  if (initialized) return;
-
-  // UNLOGGED tables skip WAL writes — faster inserts, perfect for transient
-  // media frames that are deleted after 5 seconds anyway.
-  await pool.query(`DROP TABLE IF EXISTS video_frames, audio_frames`);
-  await pool.query(`
-    CREATE UNLOGGED TABLE video_frames (
-      id          BIGSERIAL   PRIMARY KEY,
-      session_id  TEXT        NOT NULL,
-      from_id     TEXT        NOT NULL,
-      to_id       TEXT        NOT NULL,
-      seq         INT         NOT NULL,
-      width       SMALLINT    NOT NULL,
-      height      SMALLINT    NOT NULL,
-      jpeg        BYTEA       NOT NULL,
-      inserted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  await pool.query(`
-    CREATE UNLOGGED TABLE audio_frames (
-      id          BIGSERIAL   PRIMARY KEY,
-      session_id  TEXT        NOT NULL,
-      from_id     TEXT        NOT NULL,
-      to_id       TEXT        NOT NULL,
-      seq         INT         NOT NULL,
-      sample_rate INT         NOT NULL,
-      samples     BYTEA       NOT NULL,
-      inserted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
-  `);
-  await pool.query(
-    `CREATE INDEX IF NOT EXISTS idx_vf_lookup ON video_frames (to_id, session_id, seq)`,
-  );
-  await pool.query(
-    `CREATE INDEX IF NOT EXISTS idx_af_lookup ON audio_frames (to_id, session_id, seq)`,
-  );
-  initialized = true;
-}
 
 // ---------------------------------------------------------------------------
 // Background cleanup — delete frames older than 5 s (runs every 2 s)
@@ -81,7 +30,6 @@ function startCleanup() {
 // GET — SSE that tails video_frames + audio_frames tables
 // ---------------------------------------------------------------------------
 export async function GET(request: NextRequest) {
-  await init();
   startCleanup();
 
   const userId = request.nextUrl.searchParams.get("userId");
@@ -171,8 +119,6 @@ export async function GET(request: NextRequest) {
 // POST — Insert a video or audio frame
 // ---------------------------------------------------------------------------
 export async function POST(request: Request) {
-  await init();
-
   try {
     const body = await request.json();
     const { kind, sessionId, fromId, toId, seq } = body;
