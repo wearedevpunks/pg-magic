@@ -1,6 +1,6 @@
 {
-  "id": "5644495e-12ca-4083-b343-9251a2138072",
-  "prevId": "5b7d0a30-4fe7-4190-8006-6058e624192b",
+  "id": "2173ce0b-6b8d-469c-902a-f09310878ce3",
+  "prevId": "37ca3565-4a3a-45df-8b09-0aee1d29b657",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -671,6 +671,45 @@
           "concurrently": false
         }
       },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.presence": {
+      "name": "presence",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_seen": {
+          "name": "last_seen",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "connected_at": {
+          "name": "connected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

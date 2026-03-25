@@ -85,6 +85,13 @@ CREATE TABLE "audio_frames" (
 	"inserted_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "presence" (
+	"user_id" text PRIMARY KEY NOT NULL,
+	"display_name" text NOT NULL,
+	"last_seen" timestamp with time zone DEFAULT now() NOT NULL,
+	"connected_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "video_frames" (
 	"id" bigserial PRIMARY KEY NOT NULL,
 	"session_id" text NOT NULL,

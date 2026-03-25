@@ -49,3 +49,14 @@ export const audioFrames = pgTable(
   },
   (t) => [index("idx_af_lookup").on(t.toId, t.sessionId, t.seq)],
 );
+
+export const presence = pgTable("presence", {
+  userId: text("user_id").primaryKey(),
+  displayName: text("display_name").notNull(),
+  lastSeen: timestamp("last_seen", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  connectedAt: timestamp("connected_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});

@@ -1,0 +1,3 @@
+ALTER TABLE "video_frames" SET UNLOGGED;
+ALTER TABLE "audio_frames" SET UNLOGGED;
+ALTER TABLE "presence" SET UNLOGGED;

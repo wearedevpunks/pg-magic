@@ -6,6 +6,7 @@ import { VIDEO_WIDTH, VIDEO_HEIGHT } from "@/lib/types";
 import { useSignaling } from "@/hooks/use-signaling";
 import { useCapture } from "@/hooks/use-capture";
 import { usePlayback } from "@/hooks/use-playback";
+import { usePresence } from "@/hooks/use-presence";
 
 export default function Home() {
   const [userId, setUserId] = useState("");
@@ -27,6 +28,7 @@ export default function Home() {
 
   const capture = useCapture();
   const playback = usePlayback(userId);
+  const { onlineUsers } = usePresence(userId);
 
   // Keep callStateRef in sync
   useEffect(() => {
@@ -196,6 +198,24 @@ export default function Home() {
       <div className="text-sm text-zinc-500 font-mono">
         PG Video Call &mdash; you are{" "}
         <span className="text-emerald-400">{userId}</span>
+      </div>
+
+      {/* Online users */}
+      <div className="flex items-center gap-2 text-sm text-zinc-400">
+        <span className="relative flex h-2 w-2">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+        </span>
+        <span>
+          {onlineUsers.length === 0
+            ? "No one else online"
+            : `${onlineUsers.length} other${onlineUsers.length > 1 ? "s" : ""} online`}
+        </span>
+        {onlineUsers.length > 0 && (
+          <span className="text-zinc-500">
+            ({onlineUsers.map((u) => u.displayName).join(", ")})
+          </span>
+        )}
       </div>
 
       {/* Video panes */}
