@@ -1,0 +1,1 @@
+CREATE INDEX "idx_project_docs_repo_name" ON "project_docs" USING btree (("metadata"->'repo'->>'name'));

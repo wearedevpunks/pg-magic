@@ -1,4 +1,5 @@
-import { customType, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { customType, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { projects } from './00-core';
 import { VECTOR_DIMENSION } from './03-vector';
 
@@ -16,4 +17,6 @@ export const projectDocs = pgTable('project_docs', {
   metadata: jsonb('metadata').notNull(),
   embedding: pgVector('embedding'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
-});
+}, (table) => [
+  index('idx_project_docs_repo_name').on(sql`(${table.metadata}->'repo'->>'name')`),
+]);
