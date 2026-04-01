@@ -4,9 +4,11 @@ import { db } from '../../db/drizzle';
 import { GRAPH_NAME } from '../../db/schema/04-graph';
 
 async function setupGraph(): Promise<void> {
+  // Load the Apache AGE extension and set the search path to include its catalog
   await db.execute(sql.raw("LOAD 'age'"));
   await db.execute(sql.raw('SET search_path = ag_catalog, "$user", public'));
 
+  // Idempotent graph creation — only create if it doesn't already exist
   await db.execute(sql.raw(`
     DO $$
     BEGIN
@@ -16,6 +18,7 @@ async function setupGraph(): Promise<void> {
     END$$;
   `));
 
+  // Wipe all existing nodes and edges for a clean slate (DETACH DELETE removes relationships too)
   await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       MATCH (n)
@@ -24,6 +27,7 @@ async function setupGraph(): Promise<void> {
     $$) AS (deleted agtype);
   `));
 
+  // Create graph nodes: Developer, Stack and Project — each with label and properties
   await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       CREATE
@@ -39,6 +43,7 @@ async function setupGraph(): Promise<void> {
     $$) AS (created agtype);
   `));
 
+  // Create edges: MATCH finds existing nodes, CREATE adds directed relationships between them
   await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       MATCH (alice:Developer {name:'Alice Rossi'}), (ts:Stack {name:'TypeScript'}), (ph:Project {name:'PromptHub'})
@@ -63,6 +68,7 @@ async function setupGraph(): Promise<void> {
     $$) AS (ok agtype);
   `));
 
+  // Create project dependency chain: HackMap -> PromptHub -> OpsGraph
   await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
       MATCH (ph:Project {name:'PromptHub'}), (og:Project {name:'OpsGraph'}), (hm:Project {name:'HackMap'})
@@ -73,6 +79,8 @@ async function setupGraph(): Promise<void> {
 }
 
 async function runQueries(): Promise<void> {
+  // Variable-length traversal: *1..3 follows DEPENDS_ON edges up to 3 hops deep
+  // collect(DISTINCT ...) aggregates all reached nodes into an array
   console.log('\nCypher path query: dependencies from HackMap');
   const deps = await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
@@ -81,7 +89,10 @@ async function runQueries(): Promise<void> {
     $$) AS (project agtype, dependencies agtype);
   `));
   console.table(deps.rows);
+  // In pure SQL this would require a recursive CTE — in Cypher it's a single MATCH pattern
 
+  // Composite query: two MATCH clauses combined — find developers who USES TypeScript
+  // AND work on a project that transitively DEPENDS_ON OpsGraph (up to 2 hops)
   console.log('\nCypher query: developers who use TypeScript and work on a project depending on OpsGraph');
   const experts = await db.execute(sql.raw(`
     SELECT * FROM cypher('${GRAPH_NAME}', $$
@@ -91,6 +102,7 @@ async function runQueries(): Promise<void> {
     $$) AS (developer agtype, project agtype);
   `));
   console.table(experts.rows);
+  // Multiple MATCH clauses act as an implicit AND — both patterns must be satisfied
 }
 
 async function main(): Promise<void> {

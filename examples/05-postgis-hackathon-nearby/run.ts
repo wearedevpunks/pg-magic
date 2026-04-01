@@ -4,7 +4,7 @@ import { db } from "../../db/drizzle";
 import { developers, developerStacks, stacks } from "../../db/schema/00-core";
 import { developerLocations, hackathons } from "../../db/schema/05-geo";
 
-const HACKATHON_NAME = "Hack the Milan 2026";
+const HACKATHON_NAME = "Punkaton 2026";
 const RADIUS_METERS = 150_000;
 
 async function main(): Promise<void> {

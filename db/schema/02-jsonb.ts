@@ -9,6 +9,7 @@ const pgVector = customType<{ data: string }>({
   }
 });
 
+// Document table with JSONB metadata for flexible nested data and pgvector embedding for similarity search
 export const projectDocs = pgTable('project_docs', {
   id: uuid('id').primaryKey(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
@@ -18,5 +19,6 @@ export const projectDocs = pgTable('project_docs', {
   embedding: pgVector('embedding'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 }, (table) => [
+  // Expression index on a JSONB nested path — speeds up queries that filter on metadata->'repo'->>'name'
   index('idx_project_docs_repo_name').on(sql`(${table.metadata}->'repo'->>'name')`),
 ]);

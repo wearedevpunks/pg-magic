@@ -2,7 +2,7 @@ import { closeDb, query } from '../db/client';
 
 async function main(): Promise<void> {
   await query('TRUNCATE TABLE events RESTART IDENTITY');
-  await query("DELETE FROM project_docs WHERE id LIKE 'temp-%'");
+  await query("DELETE FROM project_docs WHERE id::text LIKE 'temp-%'");
 
   await query("LOAD 'age'");
   await query('SET search_path = ag_catalog, "$user", public');
