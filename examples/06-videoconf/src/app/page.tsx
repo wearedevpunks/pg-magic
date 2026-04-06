@@ -7,6 +7,7 @@ import { useSignaling } from "@/hooks/use-signaling";
 import { useCapture } from "@/hooks/use-capture";
 import { usePlayback } from "@/hooks/use-playback";
 import { usePresence } from "@/hooks/use-presence";
+import { useRingtone } from "@/hooks/use-ringtone";
 
 export default function Home() {
   const [userId, setUserId] = useState("");
@@ -29,6 +30,7 @@ export default function Home() {
   const capture = useCapture();
   const playback = usePlayback(userId);
   const { onlineUsers } = usePresence(userId);
+  useRingtone(callState === "ringing");
 
   // Keep callStateRef in sync
   useEffect(() => {
