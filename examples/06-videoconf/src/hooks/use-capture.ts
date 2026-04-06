@@ -45,7 +45,16 @@ export function useCapture() {
     const ctx = canvas.getContext("2d")!;
 
     videoCaptureRef.current = setInterval(() => {
-      ctx.drawImage(videoEl, 0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+      // Maintain source aspect ratio to avoid stretching
+      const vw = videoEl.videoWidth || VIDEO_WIDTH;
+      const vh = videoEl.videoHeight || VIDEO_HEIGHT;
+      const scale = Math.max(VIDEO_WIDTH / vw, VIDEO_HEIGHT / vh);
+      const sw = vw * scale;
+      const sh = vh * scale;
+      const sx = (VIDEO_WIDTH - sw) / 2;
+      const sy = (VIDEO_HEIGHT - sh) / 2;
+      ctx.clearRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+      ctx.drawImage(videoEl, sx, sy, sw, sh);
       canvas.toBlob(
         async (blob) => {
           if (!blob) return;
