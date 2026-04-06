@@ -10,6 +10,7 @@ import { usePresence } from "@/hooks/use-presence";
 import { useRingtone } from "@/hooks/use-ringtone";
 
 export default function Home() {
+  const [started, setStarted] = useState(false);
   const [userId, setUserId] = useState("");
 
   useEffect(() => {
@@ -195,6 +196,20 @@ export default function Home() {
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
+  if (!started) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-white gap-4">
+        <h1 className="text-2xl font-bold">PG Video Call</h1>
+        <button
+          onClick={() => setStarted(true)}
+          className="px-8 py-3 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-medium text-lg transition-colors"
+        >
+          Start
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-950 text-white p-6 gap-6">
       <div className="text-sm text-zinc-500 font-mono">
