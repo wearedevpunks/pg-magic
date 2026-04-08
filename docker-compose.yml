@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - "5499:5432"
     command: ["postgres", "-c", "shared_preload_libraries=age"]
     volumes:
       - pgmagic_data:/var/lib/postgresql

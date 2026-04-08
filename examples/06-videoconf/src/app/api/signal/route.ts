@@ -3,7 +3,7 @@ import { type NextRequest } from "next/server";
 
 const DATABASE_URL =
   process.env.DATABASE_URL ??
-  "postgres://postgres:postgres@localhost:5432/pg_magic";
+  "postgres://postgres:postgres@localhost:5499/pg_magic";
 
 const CHANNEL = "videocall";
 

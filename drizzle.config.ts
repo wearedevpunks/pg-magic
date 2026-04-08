@@ -8,6 +8,6 @@ export default defineConfig({
   dbCredentials: {
     url:
       process.env.DATABASE_URL ??
-      "postgres://postgres:postgres@localhost:5432/pg_magic",
+      "postgres://postgres:postgres@localhost:5499/pg_magic",
   },
 });

@@ -3,7 +3,7 @@ import { type NextRequest } from "next/server";
 
 const DATABASE_URL =
   process.env.DATABASE_URL ??
-  "postgres://postgres:postgres@localhost:5432/pg_magic";
+  "postgres://postgres:postgres@localhost:5499/pg_magic";
 
 const CHANNEL = "presence";
 const STALE_THRESHOLD_S = 30;
@@ -190,9 +190,6 @@ export async function POST(request: Request) {
 
     return Response.json({ error: "Invalid action" }, { status: 400 });
   } catch {
-    return Response.json(
-      { error: "Presence update failed" },
-      { status: 500 },
-    );
+    return Response.json({ error: "Presence update failed" }, { status: 500 });
   }
 }
